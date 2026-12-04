@@ -90,10 +90,10 @@ function render() {
   if (phase === 'waiting') {
     status = isDealer ? '你是庄家，可以发第一铺。' : '等待 ' + names[dealer] + ' 发牌。';
   } else if (phase === 'betting') {
-    status = canBet ? '选择你这铺要押的积分。' :
+    status = canBet ? '看完手牌和公共底牌后，选择要押的积分。' :
       '已有 ' + bets.filter(n => n !== null).length + ' / 2 位闲家押分。';
   } else if (opening) {
-    status = isDealer ? (s.bottom ? '可以开剩下一家。' : '任选一家先开。') : '等待庄家开牌。';
+    status = isDealer ? (outcomes.some(Boolean) ? '可以开剩下一家。' : '任选一家先开。') : '等待庄家开牌。';
   } else if (s.changeReason) {
     const reason = s.changeReason === 'win' ? '庄家连续三铺通杀' :
       s.changeReason === 'lose' ? '庄家连续三铺通赔' : '庄家已下庄';

@@ -110,7 +110,7 @@ function view(s, you, code) {
     code, you, rev: s.rev, round: s.round, phase: s.phase,
     dealer: s.dealer, nextDealer: s.nextDealer, streak: s.streak, changeReason: s.changeReason,
     hands: s.hands.map((hand, seat) => visible(seat) ? hand : hand.map(() => null)),
-    bottom: opened ? s.bottom : null,
+    bottom: s.bottom,
     types: SEATS.map(seat => opened && visible(seat) ? evaluate(handOf(s, seat)).name : ''),
     bets: s.bets, outcomes: s.outcomes, scores: s.scores
   };

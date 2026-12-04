@@ -326,11 +326,15 @@ test('dream table requires three seats and keeps each hand private until its own
     s = result.v;
   }
 
+  assert.equal(s.bottom, null);
   assert.equal((await post(B, command('deal'))).status, 400);
   await act(A, 'deal');
-  assert.equal(s.bottom, null);
+  assert.ok(s.bottom);
+  const firstBottom = s.bottom;
   for (const [seat, token] of [A, B, C].entries()) {
     const {v} = await get(token);
+    assert.equal(v.phase, 'betting');
+    assert.deepEqual(v.bottom, firstBottom);
     assert.deepEqual(v.hands.map(hand => hand.filter(Boolean).length),
       [0, 1, 2].map(i => i === seat ? 2 : 0));
   }
@@ -350,7 +354,7 @@ test('dream table requires three seats and keeps each hand private until its own
   const first = await post(A, firstOpen);
   assert.equal(first.status, 200);
   s = first.v;
-  assert.ok(s.bottom);
+  assert.deepEqual(s.bottom, firstBottom);
   assert.deepEqual(s.hands[1], [null, null]);
   assert.ok(s.hands[2].every(Boolean));
   assert.equal(s.outcomes[1], null);
@@ -374,7 +378,8 @@ test('dream table requires three seats and keeps each hand private until its own
   await act(B, 'deal');
   assert.equal(s.dealer, 1);
   assert.equal(s.round, 2);
-  assert.equal(s.bottom, null);
+  assert.ok(s.bottom);
+  assert.deepEqual((await get(C)).v.bottom, s.bottom);
   assert.deepEqual(s.bets, [null, null, null]);
 }));
 
