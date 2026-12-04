@@ -34,6 +34,10 @@ function statusError(message) {
   $('error').hidden = !message;
 }
 
+function cardLabel(card) {
+  return ({11: 'J', 12: 'Q', 13: 'K', 14: 'A'}[card.rank] || card.rank) + card.suit;
+}
+
 function drawCards(container, cards, placeholder) {
   const signature = JSON.stringify(cards) + placeholder;
   if (container.dataset.cards === signature) return;
@@ -42,9 +46,8 @@ function drawCards(container, cards, placeholder) {
   for (const card of cards) {
     const tile = document.createElement('span');
     if (card) {
-      const rank = {11: 'J', 12: 'Q', 13: 'K', 14: 'A'}[card.rank] || card.rank;
       tile.className = 'card' + ('♥♦'.includes(card.suit) ? ' red' : '');
-      tile.textContent = rank + card.suit;
+      tile.textContent = cardLabel(card);
     } else {
       tile.className = placeholder ? 'card empty' : 'card back';
       tile.textContent = placeholder ? '–' : '✦';
@@ -59,16 +62,17 @@ const signed = n => n > 0 ? '+' + n : String(n);
 function render() {
   const s = state;
   if (!s) return;
-  const {you, dealer, names, phase, bets, outcomes} = s;
+  const {you, dealer, names, phase, bets, confirmed, outcomes} = s;
   const isDealer = you === dealer;
   const settled = phase === 'settled';
   const opening = phase === 'opening';
   const canDeal = (phase === 'waiting' || settled) && you === s.nextDealer;
-  const canBet = phase === 'betting' && !isDealer && bets[you] === null;
+  const second = s.showdowns === 1;
+  const canBet = phase === 'betting' && !isDealer && !confirmed[you];
   const canPass = settled && isDealer && !s.changeReason;
 
-  $('round').textContent = s.round ? '第 ' + s.round + ' 铺' : '首铺';
-  $('streak').textContent = s.streak ? '庄家连' + (s.streak > 0 ? '赢 ' : '输 ') + Math.abs(s.streak) + ' / 3 铺' : '';
+  $('round').textContent = s.round ? '第 ' + s.round + ' 铺 · 第 ' + (second || settled ? 2 : 1) + ' 轮' : '首铺';
+  $('streak').textContent = s.streak ? '庄家连' + (s.streak > 0 ? '赢 ' : '输 ') + Math.abs(s.streak) + ' / 3 轮' : '';
   drawCards($('bottom-card'), [s.bottom], !s.round);
 
   seats.forEach((nodes, displaySeat) => {
@@ -81,8 +85,9 @@ function render() {
     const outcome = outcomes[seat];
     const betText = outcome
       ? outcome.result === 0 ? '和牌' : signed(-outcome.result * outcome.points) + ' 分'
-      : bets[seat] !== null ? '已押 ' + bets[seat] + ' 分' : '';
-    nodes.detail.textContent = [s.types[seat], betText].filter(Boolean).join(' · ') || ' ';
+      : confirmed[seat] ? '已押 ' + bets[seat] + ' 分' : '';
+    const usedBottom = outcome ? '底牌 ' + cardLabel(outcome.bottom) : '';
+    nodes.detail.textContent = [s.types[seat], betText, usedBottom].filter(Boolean).join(' · ') || ' ';
     nodes.balance.textContent = '总积分 ' + signed(s.scores[seat]);
   });
 
@@ -90,13 +95,17 @@ function render() {
   if (phase === 'waiting') {
     status = isDealer ? '你是庄家，可以发第一铺。' : '等待 ' + names[dealer] + ' 发牌。';
   } else if (phase === 'betting') {
-    status = canBet ? '看完手牌和公共底牌后，选择要押的积分。' :
-      '已有 ' + bets.filter(n => n !== null).length + ' / 2 位闲家押分。';
+    if (second) {
+      status = canBet ? '公共底牌已换，确认本轮要押的积分。' : '公共底牌已换，等待剩下的一家确认押分。';
+    } else {
+      status = canBet ? '看完手牌和公共底牌后，选择要押的积分。' :
+        '已有 ' + confirmed.filter(Boolean).length + ' / 2 位闲家押分。';
+    }
   } else if (opening) {
-    status = isDealer ? (outcomes.some(Boolean) ? '可以开剩下一家。' : '任选一家先开。') : '等待庄家开牌。';
+    status = isDealer ? (second ? '可以开剩下一家。' : '任选一家先开。') : '等待庄家开牌。';
   } else if (s.changeReason) {
-    const reason = s.changeReason === 'win' ? '庄家连续三铺通杀' :
-      s.changeReason === 'lose' ? '庄家连续三铺通赔' : '庄家已下庄';
+    const reason = s.changeReason === 'win' ? '庄家连赢三轮' :
+      s.changeReason === 'lose' ? '庄家连输三轮' : '庄家已下庄';
     status = reason + '，下一铺由 ' + names[s.nextDealer] + ' 坐庄。';
   } else {
     status = isDealer ? '本铺已结算，可以继续发牌或下庄。' : '本铺已结算，等待庄家。';
@@ -118,7 +127,9 @@ function render() {
 
 function accept(value) {
   if (state && value.rev <= state.rev) return;
-  if (state?.round !== value.round) points.value = '1';
+  if (state?.round !== value.round || state?.showdowns !== value.showdowns) {
+    points.value = String(value.bets[value.you] ?? 1);
+  }
   state = value;
   render();
 }
@@ -149,6 +160,7 @@ async function send(type, fields = {}) {
   render();
   const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), n => n.toString(16).padStart(2, '0')).join('');
   const action = {type, round: state.round, ...fields};
+  const showdowns = state.showdowns;
   const request = () => api('action', {code: session.code, epoch, id, rev: state.rev, action});
   try {
     try {
@@ -157,7 +169,8 @@ async function send(type, fields = {}) {
       if (error.state) accept(error.state);
       // The two guests can submit against the same revision.
       if (type !== 'bet' || error.status !== 409 || !error.state ||
-          state.round !== action.round || state.phase !== 'betting' || state.bets[state.you] !== null) throw error;
+          state.round !== action.round || state.showdowns !== showdowns ||
+          state.phase !== 'betting' || state.confirmed[state.you]) throw error;
       accept(await request());
     }
   } catch (error) {
