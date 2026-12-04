@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d2522">
   <title>梦幻金花 · 游戏厅</title>
-  <link rel="stylesheet" href="style.css?v=430">
+  <link rel="stylesheet" href="style.css?v=433">
   <script src="/club/preferences.js?v=400" defer></script>
   <script src="/club/live.js?v=400" defer></script>
-  <script src="app.js?v=432" defer></script>
+  <script src="app.js?v=433" defer></script>
 </head>
 <body>
   <main>
@@ -37,12 +37,15 @@
         </template>
       </div>
     </section>
-    <section class="controls" aria-label="本铺操作">
+    <section class="controls" aria-label="本轮操作">
+      <p id="change" hidden></p>
       <p id="status" role="status">连接牌桌中…</p>
       <div id="actions" class="actions">
         <button id="deal" class="primary" type="button" hidden>发牌</button>
         <button id="step-down" type="button" hidden>下庄</button>
-        <div id="open-actions" class="actions" hidden></div>
+        <div id="open-actions" class="actions" hidden>
+          <button id="open-all" class="primary" type="button">开两家</button>
+        </div>
       </div>
       <form id="bet" class="bet" hidden>
         <label for="points">押几分</label>
@@ -51,14 +54,19 @@
       </form>
       <p id="error" role="alert" hidden></p>
     </section>
+    <section id="last-result" class="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title"></h2>
+      <p id="result-banker"></p>
+      <ul id="result-guests"></ul>
+    </section>
   </main>
   <dialog id="rules-dialog">
     <h2>梦幻金花怎么玩</h2>
     <ol>
-      <li>房主先坐庄。每人两张手牌，各自可看自己的牌，桌上另有一张共用的底牌。</li>
-      <li>发牌时，公共底牌对三人亮出。两位闲家看手牌和公共底牌，各押 1–20 积分。两家押完，庄家可以选任意一家先开。</li>
-      <li>开一家算一轮。庄家和被开的一家各用自己的两张手牌加当轮公共底牌比大小，按该家的押分结算。同牌力退分。开完第一家，立刻亮出新底牌。另一家保留原手牌，看新底牌后确认本轮押分，再由庄家开牌。</li>
-      <li>两家开完算一铺。庄家可选择下庄。庄家连赢三轮或连输三轮时，本铺结算完按座次自动换庄。</li>
+      <li>房主先坐庄。每人两张手牌，公共底牌发出就亮开。两位闲家看牌后，各押 1–20 积分。</li>
+      <li>庄家可以开一家或同时开两家。庄家用两张手牌和当轮公共底牌，分别和被开的闲家比大小。同牌力退分。</li>
+      <li>结算后马上换牌。开一家时，庄家和被开的闲家各换两张手牌，另一家保留原牌。开两家时，三个人都换手牌。公共底牌每轮都换，两位闲家重新押分。</li>
+      <li>一次开牌算一轮。同时开两家要两家都赢或都输才计入连胜或连败。庄家连赢或连输三轮自动按座次换庄，也可以在结算后、下一轮押分前主动下庄。</li>
     </ol>
     <p class="ranks">豹子 ＞ 顺金 ＞ 金花 ＞ 顺子 ＞ 对子 ＞ 单张。A23 是最小顺子，QKA 最大，同牌型比点数。</p>
     <p class="fine">纯休闲游戏，积分无现金价值。</p>

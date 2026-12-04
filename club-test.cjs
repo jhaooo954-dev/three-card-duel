@@ -294,9 +294,8 @@ test('card controls keep their buttons and accept a matching live confirmation b
  assert.doesNotMatch(element('actionHint').textContent,/delayed response/);
 });
 
-test('dream table requires three seats and keeps each hand private until its own showdown', async () => fixture(async (api, base) => {
-  const lobbyHtml = await (await fetch(base + '/club/')).text();
-  assert.match(lobbyHtml, /id="pick-dream"/);
+test('dream redeals the opened seats and the shared card while keeping the other hand private', async () => fixture(async (api, base) => {
+  assert.match(await (await fetch(base + '/club/')).text(), /id="pick-dream"/);
   for (const file of ['', 'app.js', 'style.css']) {
     assert.equal((await fetch(base + '/club-game/dream/' + file)).status, 200);
   }
@@ -325,22 +324,30 @@ test('dream table requires three seats and keeps each hand private until its own
     assert.equal(result.status, 200, JSON.stringify(result.v));
     s = result.v;
   }
+  async function readTable(reference) {
+    const table = await Promise.all([A, B, C].map(get));
+    return table.map(({v}, seat) => {
+      assert.equal(v.phase, 'betting');
+      assert.deepEqual(v.bottom, reference);
+      assert.deepEqual(v.hands.map(hand => hand.filter(Boolean).length),
+        [0, 1, 2].map(i => i === seat ? 2 : 0));
+      return v.hands[seat];
+    });
+  }
+  const cardKeys = cards => new Set(cards.map(c => c.rank + c.suit));
+  function assertFresh(previous, refreshed) {
+    const old = cardKeys(previous);
+    const next = cardKeys(refreshed);
+    assert.equal(next.size, refreshed.length);
+    for (const card of next) assert.equal(old.has(card), false);
+  }
 
   assert.equal(s.bottom, null);
   assert.equal((await post(B, command('deal'))).status, 400);
   await act(A, 'deal');
-  assert.ok(s.bottom);
   const firstBottom = s.bottom;
-  const guestHand = (await get(B)).v.hands[1];
-  for (const [seat, token] of [A, B, C].entries()) {
-    const {v} = await get(token);
-    assert.equal(v.phase, 'betting');
-    assert.deepEqual(v.bottom, firstBottom);
-    assert.deepEqual(v.hands.map(hand => hand.filter(Boolean).length),
-      [0, 1, 2].map(i => i === seat ? 2 : 0));
-  }
-  assert.equal((await post(A, command('stepDown'))).status, 400);
-  assert.equal((await post(A, command('open', {target: 1}))).status, 400);
+  const firstHands = await readTable(firstBottom);
+  assert.equal((await post(A, command('openAll'))).status, 400);
   for (const points of [0, 21, 4.5, '5', null]) {
     assert.equal((await post(B, command('bet', {points}))).status, 400);
   }
@@ -349,108 +356,100 @@ test('dream table requires three seats and keeps each hand private until its own
   assert.equal((await post(C, stale)).status, 409);
   assert.equal((await post(B, command('bet', {points: 2}))).status, 400);
   await act(C, 'bet', {points: 20});
-  assert.equal((await post(B, command('open', {target: 2}))).status, 400);
+  assert.equal((await post(B, command('openAll'))).status, 400);
+  assert.equal((await post(A, command('open', {target: 0}))).status, 400);
 
   const firstOpen = command('open', {target: 2});
-  const first = await post(A, firstOpen);
-  assert.equal(first.status, 200);
-  s = first.v;
-  assert.notDeepEqual(s.bottom, firstBottom);
-  const secondBottom = s.bottom;
-  assert.equal(s.showdowns, 1);
-  assert.equal(s.phase, 'betting');
-  assert.deepEqual(s.confirmed, [false, false, true]);
-  assert.deepEqual(s.hands[1], [null, null]);
-  assert.ok(s.hands[2].every(Boolean));
-  assert.equal(s.outcomes[1], null);
-  assert.equal(s.outcomes[2].points, 20);
-  assert.deepEqual(s.outcomes[2].bottom, firstBottom);
-  const savedOutcome = s.outcomes[2];
-  const pendingGuest = (await get(B)).v;
-  assert.deepEqual(pendingGuest.hands[1], guestHand);
-  assert.deepEqual(pendingGuest.bottom, secondBottom);
-  assert.equal((await post(A, command('open', {target: 1}))).status, 400);
-  assert.equal((await post(C, command('bet', {points: 3}))).status, 400);
-  assert.equal(s.scores[0], s.outcomes[2].result * 20);
+  const result = await post(A, firstOpen);
+  assert.equal(result.status, 200);
+  s = result.v;
+  assert.equal(s.round, 2);
+  assert.deepEqual(s.bets, [null, null, null]);
+  assert.deepEqual(s.last.bottom, firstBottom);
+  assert.deepEqual(s.last.hand, firstHands[0]);
+  assert.deepEqual(s.last.outcomes.map(o => [o.seat, o.points, o.hand]), [[2, 20, firstHands[2]]]);
+  assert.equal(s.scores[0], s.last.outcomes[0].result * 20);
   assert.equal(s.scores[1], 0);
+  const secondBottom = s.bottom;
+  const secondHands = await readTable(secondBottom);
+  assert.deepEqual(secondHands[1], firstHands[1]);
+  assertFresh([...firstHands.flat(), firstBottom], [...secondHands[0], ...secondHands[2], secondBottom]);
   assert.deepEqual((await post(A, firstOpen)).v.scores, s.scores);
-  assert.equal((await post(A, command('open', {target: 2}))).status, 400);
+  assert.deepEqual((await post(A, firstOpen)).v.bottom, secondBottom);
 
   room = (await select('tenhalf')).v;
   room = (await select('dream')).v;
-  assert.equal((await get(A)).v.rev, s.rev);
+  assert.deepEqual((await get(B)).v.hands[1], firstHands[1]);
   await act(B, 'bet', {points: 7});
-  assert.equal((await post(A, command('open', {target: 2}))).status, 400);
-  await act(A, 'open', {target: 1});
-  assert.equal(s.phase, 'settled');
-  assert.equal(s.showdowns, 2);
-  assert.deepEqual(s.hands[1], guestHand);
-  assert.equal(s.outcomes[1].points, 7);
-  assert.deepEqual(s.outcomes[1].bottom, secondBottom);
-  assert.deepEqual(s.outcomes[2], savedOutcome);
+  assert.equal((await post(A, command('stepDown'))).status, 400);
+  await act(C, 'bet', {points: 12});
+  await act(A, 'openAll');
+  assert.equal(s.round, 3);
+  assert.deepEqual(s.last.bottom, secondBottom);
+  assert.deepEqual(s.last.hand, secondHands[0]);
+  assert.deepEqual(s.last.outcomes.map(o => [o.seat, o.points, o.hand]),
+    [[1, 7, secondHands[1]], [2, 12, secondHands[2]]]);
+  const thirdHands = await readTable(s.bottom);
+  assertFresh([...secondHands.flat(), secondBottom], [...thirdHands.flat(), s.bottom]);
   assert.equal(s.scores.reduce((total, points) => total + points, 0), 0);
-  assert.equal(new Set([...s.hands.flat(), firstBottom, secondBottom].map(c => c.rank + c.suit)).size, 8);
-  await act(A, 'stepDown');
-  assert.equal(s.nextDealer, 1);
-  assert.equal((await post(A, command('deal'))).status, 400);
-  await act(B, 'deal');
-  assert.equal(s.dealer, 1);
-  assert.equal(s.round, 2);
-  assert.ok(s.bottom);
-  assert.deepEqual((await get(C)).v.bottom, s.bottom);
   assert.deepEqual(s.bets, [null, null, null]);
+
+  await act(A, 'stepDown');
+  assert.equal(s.dealer, 1);
+  assert.equal(s.round, 3);
+  assert.equal(s.changeReason, 'manual');
+  assert.equal((await post(B, command('bet', {points: 5}))).status, 400);
+  await act(A, 'bet', {points: 5});
+  await act(C, 'bet', {points: 10});
+  await act(B, 'open', {target: 0});
+  assert.deepEqual((await get(C)).v.hands[2], thirdHands[2]);
+  assert.equal(s.last.dealer, 1);
 }));
 
-test('dream counts each showdown toward three wins or losses and finishes the current hand before rotating', () => {
+test('dream counts one open as one round and rotates only after three straight wins or losses', () => {
   const dream = require('./club-engines/dream.cjs');
-  const win = [12, 0, 4, 25, 16, 21, 34, 35];
-  const lose = [0, 12, 4, 16, 25, 21, 34, 47];
-  const winThenLose = [12, 0, 11, 25, 16, 24, 34, 37];
-  const tie = [12, 25, 4, 11, 24, 21, 36, 35];
+  const shuffle = () => Array.from({length: 52}, (_, index) => index);
+  const pair = (rank, suits) => suits.map(suit => ({rank, suit}));
+  const strong = pair(14, ['♠', '♥']);
+  const medium = pair(10, ['♣', '♦']);
+  const weak = [{rank: 2, suit: '♠'}, {rank: 5, suit: '♥'}];
+  const bottom = {rank: 8, suit: '♦'};
 
-  function openFirst(s, cards) {
-    const act = (seat, type, fields) => dream.act(s, seat, {type, round: s.round, ...fields}, () => cards);
-    act(0, 'deal');
-    act(1, 'bet', {points: 10});
-    act(2, 'bet', {points: 6});
-    act(0, 'open', {target: 1});
-    return act;
+  const play = (s, seat, type, fields) => dream.act(s, seat, {type, round: s.round, ...fields}, shuffle);
+  function hand(s, hands, type) {
+    Object.assign(s, {hands, bottom});
+    play(s, 1, 'bet', {points: 10});
+    play(s, 2, 'bet', {points: 6});
+    play(s, 0, type, {target: 1});
   }
 
-  function openSecond(act) {
-    act(2, 'bet', {points: 6});
-    act(0, 'open', {target: 2});
-  }
-
-  for (const [deck, reason, sign] of [[win, 'win', 1], [lose, 'lose', -1]]) {
+  for (const [hands, reason, sign] of [
+    [[strong, medium, weak], 'win', 1],
+    [[weak, strong, medium], 'lose', -1]
+  ]) {
     const s = dream.initial([A, B, C]);
-    const first = openFirst(s, deck);
+    play(s, 0, 'deal');
+    hand(s, hands, 'openAll');
     assert.equal(s.streak, sign);
-    openSecond(first);
+    hand(s, hands, 'open');
     assert.equal(s.streak, 2 * sign);
-    assert.equal(s.nextDealer, 0);
-    const second = openFirst(s, sign > 0 ? winThenLose : deck);
-    assert.equal(s.streak, 3 * sign);
+    hand(s, hands, 'openAll');
     assert.equal(s.changeReason, reason);
-    assert.equal(s.nextDealer, 1);
-    assert.equal(s.dealer, 0);
-    assert.throws(() => second(0, 'stepDown'));
-    assert.throws(() => second(1, 'deal'));
-    openSecond(second);
-    assert.equal(s.outcomes[2].result, -1);
-    assert.equal(s.changeReason, reason);
-    dream.act(s, 1, {type: 'deal', round: 2}, () => win);
     assert.equal(s.dealer, 1);
+    assert.equal(s.last.dealer, 0);
+    assert.equal(s.round, 4);
     assert.equal(s.streak, 0);
+    assert.deepEqual(s.scores, [42 * sign, -30 * sign, -12 * sign]);
   }
 
   const s = dream.initial([A, B, C]);
-  openSecond(openFirst(s, winThenLose));
-  assert.equal(s.streak, -1);
-  const total = s.scores[0];
-  openFirst(s, tie);
-  assert.equal(s.outcomes[1].result, 0);
-  assert.equal(s.scores[0], total);
+  play(s, 0, 'deal');
+  hand(s, [strong, medium, weak], 'openAll');
+  hand(s, [medium, strong, weak], 'openAll');
   assert.equal(s.streak, 0);
-  assert.equal(s.nextDealer, 0);
+  assert.equal(s.dealer, 0);
+  const score = s.scores[0];
+  hand(s, [strong, pair(14, ['♣', '♦']), weak], 'open');
+  assert.equal(s.last.outcomes[0].result, 0);
+  assert.equal(s.scores[0], score);
 });

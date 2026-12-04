@@ -72,3 +72,12 @@ dialog ol { padding-left: 1.3rem; line-height: 1.6; }
 dialog li + li { margin-top: .4rem; }
 dialog p { line-height: 1.5; }
 dialog .fine { color: var(--muted); font-size: .875rem; }
+
+#change { color: var(--gold); margin: .6rem 0 0; }
+.result {
+  margin-top: .75rem; padding: .6rem .75rem; border: 1px solid var(--line);
+  border-radius: .75rem; background: var(--surface); line-height: 1.45;
+}
+.result h2 { margin: 0; color: var(--gold); font-size: .925rem; }
+.result p, .result ul { margin: .25rem 0 0; color: var(--muted); font-size: .875rem; }
+.result ul { padding: 0; list-style: none; }
