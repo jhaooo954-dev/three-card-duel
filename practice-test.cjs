@@ -58,9 +58,11 @@ for (const count of [2, 3]) {
     assert.equal(poker.turn, 0);
     assert.equal(poker.hands.length, count);
     assert.ok(poker.hands.every(hand => hand.every(card => card === null)));
+    const blindCost = poker.callCost;
+    assert.equal(blindCost, poker.base);
     poker = await action('card', 'look1');
     assert.ok(poker.hands[0][0]);
-    assert.equal(poker.callCost, 20);
+    assert.equal(poker.callCost, 2 * blindCost);
 
     await select('dice');
     await action('dice', {type: 'ready'});
