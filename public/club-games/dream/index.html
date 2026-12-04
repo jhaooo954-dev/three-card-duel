@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d2522">
+  <title>梦幻金花 · 游戏厅</title>
+  <link rel="stylesheet" href="style.css?v=430">
+  <script src="/club/preferences.js?v=400" defer></script>
+  <script src="/club/live.js?v=400" defer></script>
+  <script src="app.js?v=430" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>梦幻金花</h1>
+      <button id="rules" type="button">玩法规则</button>
+    </header>
+    <section class="table" aria-label="牌桌">
+      <div class="table-top">
+        <span id="round">等待发牌</span>
+        <span id="streak"></span>
+      </div>
+      <div class="bottom">
+        <span>公共底牌</span>
+        <div id="bottom-card" class="cards"></div>
+      </div>
+      <div id="seats" class="seats">
+        <template id="seat-template">
+          <section class="seat">
+            <h2 class="name"></h2>
+            <span class="role"></span>
+            <div class="cards"></div>
+            <p class="detail"></p>
+            <p class="balance"></p>
+          </section>
+        </template>
+      </div>
+    </section>
+    <section class="controls" aria-label="本铺操作">
+      <p id="status" role="status">连接牌桌中…</p>
+      <div id="actions" class="actions">
+        <button id="deal" class="primary" type="button" hidden>发牌</button>
+        <button id="step-down" type="button" hidden>下庄</button>
+        <div id="open-actions" class="actions" hidden></div>
+      </div>
+      <form id="bet" class="bet" hidden>
+        <label for="points">押几分</label>
+        <select id="points" name="points"></select>
+        <button class="primary" type="submit">确认押分</button>
+      </form>
+      <p id="error" role="alert" hidden></p>
+    </section>
+  </main>
+  <dialog id="rules-dialog">
+    <h2>梦幻金花怎么玩</h2>
+    <ol>
+      <li>房主先坐庄。每人两张手牌，各自可看自己的牌，桌上另有一张共用的底牌。</li>
+      <li>发牌后，两位闲家各押 1–20 积分，每铺各押一次。两家押完，庄家可以选任意一家先开。</li>
+      <li>第一次开牌翻公共底牌。庄家和被开的一家各用自己的两张手牌加底牌比大小，当场按该家的押分结算。同牌力退回本次押分。</li>
+      <li>两家开完算一铺。庄家可选择下庄。庄家连续三铺都赢两家，或连续三铺都输给两家，自动按座次换庄。</li>
+    </ol>
+    <p class="ranks">豹子 ＞ 顺金 ＞ 金花 ＞ 顺子 ＞ 对子 ＞ 单张。A23 是最小顺子，QKA 最大，同牌型比点数。</p>
+    <p class="fine">纯休闲游戏，积分无现金价值。</p>
+    <form method="dialog"><button class="primary" type="submit">知道了</button></form>
+  </dialog>
+</body>
+</html>

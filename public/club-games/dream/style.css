@@ -1,0 +1,74 @@
+:root {
+  color-scheme: dark;
+  --surface: #101c22;
+  --panel: #122a27;
+  --gold: #ecd49b;
+  --muted: #b5cdc3;
+  --line: #a8885266;
+  font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; color: #f6f0e5; background: #0b141b; }
+body.night-theme { --panel: #152538; --muted: #bccbd9; }
+main { max-width: 48rem; margin: auto; padding: clamp(.65rem, 3vw, 1.5rem); }
+header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: .65rem; }
+h1 { margin: 0; color: var(--gold); font-size: clamp(1.3rem, 5vw, 1.9rem); letter-spacing: .11em; }
+button, select {
+  font: inherit; min-height: 2.75rem; padding: .45rem .9rem;
+  color: inherit; border: 1px solid var(--line); border-radius: .6rem;
+  background: var(--surface);
+}
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: .55; cursor: default; }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.primary { color: #262015; background: linear-gradient(120deg, #f2dca7, #d3aa6c); font-weight: 700; }
+.table {
+  padding: .75rem; border: 1px solid var(--line); border-radius: 1.25rem;
+  background: radial-gradient(ellipse at 50% 0, #336452, transparent 65%), var(--panel);
+  box-shadow: inset 0 0 0 .18rem #121c1b88, 0 15px 40px #05090e77;
+}
+.night-theme .table { background: radial-gradient(ellipse at 50% 0, #294565, transparent 70%), var(--panel); }
+.table-top { display: flex; justify-content: space-between; gap: .4rem; font-size: .875rem; color: var(--muted); }
+.bottom { display: flex; justify-content: center; align-items: center; gap: .6rem; margin: .6rem auto .75rem; color: var(--gold); }
+.bottom .card { width: 2.6rem; }
+.seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.seat {
+  min-width: 0; padding: .55rem .2rem; border: 1px solid #cadbcb25;
+  border-radius: .75rem; text-align: center; background: #0b181b78;
+}
+.seat.mine { background: #182c29; }
+.seat.banker { border-color: #d7bb78a6; }
+.seat h2 { margin: 0; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.role { display: block; font-size: .875rem; color: var(--muted); margin: .16rem 0 .45rem; }
+.banker .role { color: var(--gold); }
+.cards { display: flex; justify-content: center; gap: .2rem; }
+.card {
+  display: grid; place-items: center; width: clamp(1.65rem, 8.1vw, 3rem); aspect-ratio: 3 / 4;
+  border-radius: .28rem; background: linear-gradient(145deg, #fffaf0, #eae0ca);
+  color: #231b20; border: 1px solid #e5cf9d; box-shadow: 0 3px 7px #0007;
+  font: 700 clamp(.72rem, 3.7vw, 1.27rem) Georgia, serif;
+}
+.card.red { color: #ae273f; }
+.card.back { color: var(--gold); background: repeating-linear-gradient(135deg, #512639 0 4px, #442132 4px 8px); border-color: #ad8d599c; }
+.card.empty { color: #9ec0b18a; background: #12332c; border-color: #bdcfc040; box-shadow: none; }
+.detail, .balance { margin: .38rem 0 0; min-height: 1.2em; font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere; }
+.detail { color: var(--gold); }
+.balance { color: var(--muted); }
+.controls { text-align: center; line-height: 1.45; }
+#status { margin: .7rem 0 .5rem; }
+#error { color: #ffc0aa; margin: .45rem 0 0; }
+.actions, .bet { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .45rem; }
+.actions button { overflow-wrap: anywhere; }
+#rules { font-size: .875rem; }
+.bet select {
+  appearance: none; padding-right: 1.8rem;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='m4 6 4 4 4-4' fill='none' stroke='%23ecd49b' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right .4rem center;
+}
+dialog { max-width: min(32rem, calc(100% - 1.5rem)); color: inherit; background: var(--surface); border: 1px solid var(--line); border-radius: .9rem; padding: 1.2rem; }
+dialog::backdrop { background: #050a0bcc; }
+dialog h2 { color: var(--gold); margin: 0; font-size: 1.25rem; }
+dialog ol { padding-left: 1.3rem; line-height: 1.6; }
+dialog li + li { margin-top: .4rem; }
+dialog p { line-height: 1.5; }
+dialog .fine { color: var(--muted); font-size: .875rem; }
